@@ -642,3 +642,39 @@ input[type="number"] {
   font-size: 15px;
 }
 input[type="number"]:focus { outline: 2px solid var(--navy); outline-offset: 1px; }
+
+/* ---------------- Pronuncia, note e grammatica (v11) ---------------- */
+.speak-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; margin-left: 8px; vertical-align: middle;
+  border-radius: 50%; border: 1.5px solid var(--line);
+  background: var(--bg-elevated); color: var(--teal);
+  padding: 0; flex: none;
+}
+.speak-btn:active { background: var(--line); }
+.speak-btn.speak-sm { width: 26px; height: 26px; margin-left: 4px; border-width: 1px; }
+.speak-btn.speak-sm svg { width: 14px; height: 14px; }
+.learn-speak-row { margin-top: 14px; }
+.learn-speak-row .speak-btn { margin-left: 0; width: 42px; height: 42px; }
+.learn-note, .feedback-note {
+  font-size: 13px; font-weight: 600; color: var(--ink-faint);
+  margin-top: 12px; font-style: italic;
+}
+.feedback-note { margin-top: 6px; }
+.word-row-note { font-size: 12px; color: var(--ink-faint); font-style: italic; margin-top: 2px; }
+.learn-cloze, .prompt-cloze {
+  font-family: var(--font-word); font-size: 20px; font-weight: 600;
+  color: var(--ink); line-height: 1.45;
+}
+.prompt-cloze { margin-top: 0; }
+.gap {
+  display: inline-block; min-width: 64px; height: 1.1em; vertical-align: -0.15em;
+  border-bottom: 2.5px solid var(--accent, var(--navy)); margin: 0 3px;
+}
+.gap.gap-filled {
+  min-width: 0; height: auto; vertical-align: baseline; padding: 0 2px;
+  color: var(--teal); font-weight: 700;
+}
+.cloze-line { font-weight: 500; }
+.toggle-row { display: flex; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 600; }
+.toggle-row input { width: 20px; height: 20px; flex: none; }
