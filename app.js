@@ -180,6 +180,18 @@ function migrateState() {
     if (typeof w.progress.wrongCount !== 'number') w.progress.wrongCount = 0;
   });
   upgradeSeedIfNeeded();
+  putEnglishCoursesFirst();
+}
+
+// Una volta sola: i corsi di inglese in cima alla lista, poi quelli di tedesco
+// (l'ordine interno di ciascun gruppo resta quello di prima).
+function putEnglishCoursesFirst() {
+  if (STATE.meta.englishFirst) return;
+  const isEnglish = c => /^e\d+$/.test(c.id) || /^inglese/i.test(c.name || '');
+  STATE.courses.slice()
+    .sort((a, b) => (isEnglish(a) ? 0 : 1) - (isEnglish(b) ? 0 : 1) || (a.order || 0) - (b.order || 0))
+    .forEach((c, i) => { c.order = i + 1; });
+  STATE.meta.englishFirst = true;
 }
 
 const SEED_VERSION = (typeof SEED_DATA !== 'undefined' && SEED_DATA.version) || 1;
