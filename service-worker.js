@@ -8,14 +8,27 @@
 // continua a usare per sempre i file vecchi già salvati in cache, anche se sul
 // sito pubblicato i file sono già stati aggiornati.
 
-const CACHE_NAME = 'kartei-cache-v10';
+const CACHE_NAME = 'kartei-cache-v12';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './app-2.js',
   './manifest.json',
   './data/seed-data.js',
+  './data/seed-01.js',
+  './data/seed-02.js',
+  './data/seed-03.js',
+  './data/seed-04.js',
+  './data/seed-05.js',
+  './data/seed-06.js',
+  './data/seed-07.js',
+  './data/seed-08.js',
+  './data/seed-09.js',
+  './data/seed-10.js',
+  './data/seed-11.js',
+  './data/seed-12.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-192-maskable.png',
