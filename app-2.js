@@ -820,11 +820,24 @@ function attachHandlers(parts) {
 /* ---------------------------- Avvio ---------------------------- */
 
 function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('service-worker.js').catch(err => console.warn('SW non registrato', err));
-    });
-  }
+  if (!('serviceWorker' in navigator)) return;
+  // Quando arriva una nuova versione dell'app, la pagina si ricarica da sola una volta,
+  // così basta riaprire l'app (non serve chiuderla e riaprirla più volte).
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').then(reg => {
+      // controlla se c'è una versione nuova ogni volta che l'app torna in primo piano
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(err => console.warn('SW non registrato', err));
+  });
 }
 
 function init() {

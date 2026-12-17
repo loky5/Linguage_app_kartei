@@ -8,7 +8,7 @@
 // continua a usare per sempre i file vecchi già salvati in cache, anche se sul
 // sito pubblicato i file sono già stati aggiornati.
 
-const CACHE_NAME = 'kartei-cache-v13';
+const CACHE_NAME = 'kartei-cache-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -39,7 +39,10 @@ const ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(ASSETS))
+      // cache: 'reload' = scarica sempre dalla rete, ignorando la cache del browser
+      // (GitHub Pages tiene i file in cache 10 minuti: senza questo si rischia di
+      // salvare nella nuova versione i file vecchi).
+      .then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
