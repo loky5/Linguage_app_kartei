@@ -1,0 +1,4 @@
+/* Plus Jakarta Sans (variabile 200–800), licenza SIL Open Font License 1.1.
+   Il file del font viene scaricato da jsDelivr al primo avvio e salvato dal
+   service worker, così poi funziona anche offline. */
+@font-face{font-family:'Jakarta';font-style:normal;font-display:swap;font-weight:200 800;src:url('https://cdn.jsdelivr.net/npm/@fontsource-variable/plus-jakarta-sans@5.0.22/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');}

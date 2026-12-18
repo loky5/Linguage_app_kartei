@@ -8,11 +8,12 @@
 // continua a usare per sempre i file vecchi già salvati in cache, anche se sul
 // sito pubblicato i file sono già stati aggiornati.
 
-const CACHE_NAME = 'kartei-cache-v15';
+const CACHE_NAME = 'kartei-cache-v16';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './fonts.css',
   './app.js',
   './app-2.js',
   './manifest.json',
@@ -36,13 +37,18 @@ const ASSETS = [
   './icons/apple-touch-icon.png',
 ];
 
+// Font Plus Jakarta Sans (da jsDelivr): salvato a parte, così se la rete
+// non lo raggiunge l'installazione non fallisce (si usa il font di sistema).
+const FONT_URL = 'https://cdn.jsdelivr.net/npm/@fontsource-variable/plus-jakarta-sans@5.0.22/files/plus-jakarta-sans-latin-wght-normal.woff2';
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       // cache: 'reload' = scarica sempre dalla rete, ignorando la cache del browser
       // (GitHub Pages tiene i file in cache 10 minuti: senza questo si rischia di
       // salvare nella nuova versione i file vecchi).
-      .then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' }))))
+      .then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))
+        .then(() => cache.add(new Request(FONT_URL, { mode: 'cors' })).catch(() => {})))
       .then(() => self.skipWaiting())
   );
 });
@@ -65,7 +71,7 @@ self.addEventListener('fetch', event => {
       if (cached) return cached;
       return fetch(event.request)
         .then(response => {
-          if (response && response.status === 200 && response.type === 'basic') {
+          if (response && response.status === 200 && (response.type === 'basic' || response.type === 'cors')) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
           }

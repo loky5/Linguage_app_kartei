@@ -380,16 +380,6 @@ function viewSettings() {
       <div class="kv"><span class="k">In uso dal</span><span class="v">${created}</span></div>
     </div>
 
-    <div class="section-title">Aspetto</div>
-    <div class="card">
-      <label class="field-label" for="themeSelect">Tema</label>
-      <select id="themeSelect">
-        <option value="auto" ${STATE.settings.theme === 'auto' ? 'selected' : ''}>Automatico (di sistema)</option>
-        <option value="light" ${STATE.settings.theme === 'light' ? 'selected' : ''}>Chiaro</option>
-        <option value="dark" ${STATE.settings.theme === 'dark' ? 'selected' : ''}>Scuro</option>
-      </select>
-    </div>
-
     <div class="section-title">Obiettivo giornaliero</div>
     <div class="card">
       <label class="field-label" for="goalInput">Risposte al giorno per tenere viva la serie</label>
@@ -521,8 +511,8 @@ function deleteLevel(levelId) {
 /* ---------------------------- Gestione eventi ---------------------------- */
 
 function applyTheme() {
-  const t = STATE.settings.theme;
-  document.documentElement.setAttribute('data-theme', t === 'auto' ? '' : t);
+  // Un solo tema (scuro elegante) dalla versione 16.
+  document.documentElement.setAttribute('data-theme', 'dark');
 }
 
 function attachHandlers(parts) {
