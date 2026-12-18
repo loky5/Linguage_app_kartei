@@ -361,6 +361,19 @@ function langsForWord(word) {
 }
 
 function isEnOnlyCourse(course) { return !!(course && course.enOnly); }
+// Corsi di inglese: l'inglese si mostra per primo, poi tedesco, poi italiano.
+function englishFirst(word) {
+  const f = getLevel(word.levelId);
+  return !!f && requiredLangForCourse(f.course) === 'en' && hasLang(word, 'en');
+}
+// Righe tedesco/inglese per gli elenchi di parole, nell'ordine giusto per il corso.
+function wordLangLines(w) {
+  if (englishFirst(w)) return `<div class="word-row-line"><span class="de">${esc(w.en)}</span>${speakBtn(w, 'speak-sm')}</div>
+        ${hasLang(w, 'de') ? `<div class="word-row-line"><span class="en">${esc(w.de)}</span></div>` : ''}`;
+  if (hasLang(w, 'de')) return `<div class="word-row-line"><span class="de">${esc(w.de)}</span></div>
+        ${hasLang(w, 'en') ? `<div class="word-row-line"><span class="en">${esc(w.en)}</span>${speakBtn(w, 'speak-sm')}</div>` : ''}`;
+  return `<div class="word-row-line"><span class="de">${esc(w.en)}</span>${speakBtn(w, 'speak-sm')}</div>`;
+}
 
 // Corsi di grammatica "completa la frase": nel campo italiano c'è la frase con
 // "___" (e un suggerimento tra parentesi), nel campo inglese la parola mancante.
@@ -834,10 +847,7 @@ function viewLevel(levelId) {
       <div class="word-row-main">
         ${isClozeCourse(c)
           ? `<div class="word-row-line"><span class="de cloze-line">${clozeHtml(w.it, firstAlternative(w.en))}</span>${speakBtn(w, 'speak-sm')}</div>`
-          : hasLang(w, 'de')
-          ? `<div class="word-row-line"><span class="de">${esc(w.de)}</span></div>
-        ${hasLang(w, 'en') ? `<div class="word-row-line"><span class="en">${esc(w.en)}</span>${speakBtn(w, 'speak-sm')}</div>` : ''}`
-          : `<div class="word-row-line"><span class="de">${esc(w.en)}</span>${speakBtn(w, 'speak-sm')}</div>`}
+          : wordLangLines(w)}
         ${isClozeCourse(c) ? '' : `<div class="it">${esc(w.it)}</div>`}
         ${noteHtml(w, 'word-row-note')}
       </div>
@@ -959,13 +969,19 @@ function viewWordForm(levelIdForNew, wordIdForEdit) {
     ${backRow(l.name, '/level/' + l.id)}
     <div class="page-title">${isEdit ? 'Modifica parola' : 'Nuova parola'}</div>
     <div class="page-sub">${esc(c.name)} \u2014 ${esc(l.name)}</div>
-    <form id="wordForm" data-level-id="${l.id}" ${isEdit ? `data-word-id="${word.id}"` : ''} ${isEnOnlyCourse(c) ? 'data-en-only="1"' : ''}>
+    <form id="wordForm" data-level-id="${l.id}" ${isEdit ? `data-word-id="${word.id}"` : ''} ${isEnOnlyCourse(c) ? 'data-en-only="1"' : ''} ${requiredLangForCourse(c) === 'en' ? 'data-en-first="1"' : ''}>
       <div class="card">
-        ${isEnOnlyCourse(c) ? '' : `<label class="field-label" for="wde">Tedesco</label>
+        ${isEnOnlyCourse(c) ? '' : requiredLangForCourse(c) === 'en'
+          ? `<label class="field-label" for="wen">Inglese</label>
+        <input type="text" id="wen" value="${esc(isEdit && word.en ? word.en : '')}" required>
+        <label class="field-label" for="wde">Tedesco <span style="font-weight:500;color:var(--ink-faint)">(lascia vuoto se non lo sai ancora)</span></label>
+        <input type="text" id="wde" value="${esc(isEdit && word.de ? word.de : '')}">`
+          : `<label class="field-label" for="wde">Tedesco</label>
         <input type="text" id="wde" value="${esc(isEdit ? word.de : '')}" required>`}
         <label class="field-label" for="wit">${isClozeCourse(c) ? 'Frase da completare <span style="font-weight:500;color:var(--ink-faint)">(usa ___ per lo spazio, suggerimento tra parentesi)</span>' : 'Italiano'}</label>
         <input type="text" id="wit" value="${esc(isEdit ? word.it : '')}" required>
-        ${isEnOnlyCourse(c)
+        ${requiredLangForCourse(c) === 'en' && !isEnOnlyCourse(c) ? ''
+          : isEnOnlyCourse(c)
           ? `<label class="field-label" for="wen">${isClozeCourse(c) ? 'Risposta' : 'Inglese'}</label>
         <input type="text" id="wen" value="${esc(isEdit && word.en ? word.en : '')}" required>`
           : `<label class="field-label" for="wen">Inglese <span style="font-weight:500;color:var(--ink-faint)">(lascia vuoto se non lo sai ancora)</span></label>
