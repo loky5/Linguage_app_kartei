@@ -90,6 +90,7 @@ function simplifyUmlauts(s) {
 function normalizeDE(s) {
   return s
     .toLowerCase()
+    .replace(/[\u00b4\u2019\u2018`]/g, "'")
     .replace(/\|/g, '')
     .replace(/\+\s*(akk|dat|gen)\b/g, '')
     .replace(/[.,;:!?()]/g, '')
@@ -121,6 +122,8 @@ function isVerbForms(target) { return /^to [^,;]+,[^,;]+,[^,;]+$/i.test(String(t
 
 function answersMatch(input, target) {
   if (isVerbForms(target)) return answersMatchOne(input, target);
+  // frase intera (anche con virgole, es. "Ich gehe lieber zu Fuß, als den Bus zu nehmen")
+  if (answersMatchOne(input, target)) return true;
   return String(target || '').split(/[,;]/).some(alt => answersMatchOne(input, alt));
 }
 
@@ -321,10 +324,38 @@ function langLabelShort(lang) { return lang === 'de' ? 'DE' : 'EN'; }
 // Le parole dei corsi "solo inglese" non hanno il tedesco.
 function hasLang(word, lang) { return !!(word[lang] && String(word[lang]).trim()); }
 
-// Le lingue da esercitare per una parola, in ordine casuale.
+// Lingua che decide se una parola è "saputa", per corso:
+//  - corsi di tedesco: conta il tedesco (l'inglese è facoltativo)
+//  - corsi di inglese: conta l'inglese (il tedesco è facoltativo)
+//  - Preposizioni: contano entrambe
+// Un corso può anche avere il campo "required" ('de', 'en' o 'both').
+function requiredLangForCourse(course) {
+  if (!course) return 'both';
+  if (course.required) return course.required;
+  if (/^e\d+$/.test(course.id) || isEnOnlyCourse(course)) return 'en';
+  if (course.id === 's1') return 'both';
+  return 'de';
+}
+
+// Lingue obbligatorie per una parola (fra quelle compilate).
+function requiredLangsForWord(word) {
+  const langs = LANGS.filter(l => hasLang(word, l));
+  const found = getLevel(word.levelId);
+  const req = requiredLangForCourse(found && found.course);
+  if (req === 'both' || !langs.includes(req)) return langs.length ? langs : ['de'];
+  return [req];
+}
+
+function isOptionalLang(word, lang) { return !requiredLangsForWord(word).includes(lang); }
+
+// Le lingue da esercitare per una parola: prima quelle obbligatorie (in ordine
+// casuale), poi quella facoltativa, se nelle impostazioni è attiva.
 function langsForWord(word) {
   const langs = LANGS.filter(l => hasLang(word, l));
-  return shuffle(langs.length ? langs : ['de']);
+  const req = requiredLangsForWord(word);
+  const opt = langs.filter(l => !req.includes(l));
+  const askOptional = STATE.settings.askOptional !== false;
+  return shuffle(req.slice()).concat(askOptional ? opt : []);
 }
 
 function isEnOnlyCourse(course) { return !!(course && course.enOnly); }
@@ -477,8 +508,16 @@ function stageBucket(stage) {
 }
 
 /* ---------------------------- Algoritmo di ripetizione ---------------------------- */
-// Una parola avanza di scatola solo se, nella sessione, sono state risposte
-// correttamente TUTTE le sue lingue attive (tedesco e, se presente, inglese).
+// Una parola avanza di scatola se, nella sessione, sono state risposte
+// correttamente le sue lingue obbligatorie (vedi requiredLangForCourse).
+
+function courseRuleText(course) {
+  const req = requiredLangForCourse(course);
+  if (isEnOnlyCourse(course)) return 'ogni parola avanza quando sai l\u2019inglese';
+  if (req === 'de') return 'conta il tedesco \u00b7 inglese facoltativo';
+  if (req === 'en') return 'conta l\u2019inglese \u00b7 tedesco facoltativo';
+  return 'ogni parola avanza solo se sai sia il tedesco sia l\u2019inglese';
+}
 
 function recordAnswer(word, correct) {
   const p = word.progress;
@@ -813,7 +852,7 @@ function viewLevel(levelId) {
   return `
     ${backRow(c.name, '/course/' + c.id)}
     <div class="page-title">${esc(l.name)}</div>
-    <div class="page-sub">${words.length} parole \u00b7 ${isEnOnlyCourse(c) ? 'ogni parola avanza quando sai l\u2019inglese' : 'ogni parola avanza solo se sai sia il tedesco sia l\u2019inglese'}</div>
+    <div class="page-sub">${words.length} parole \u00b7 ${courseRuleText(c)}</div>
     ${leitner}
     <div class="btn-row" style="margin-bottom:22px">
       <button class="btn btn-primary" data-action="start-learn" data-scope-type="level" data-scope-id="${l.id}" ${nw === 0 ? 'disabled' : ''}>Impara nuove (${nw})</button>
