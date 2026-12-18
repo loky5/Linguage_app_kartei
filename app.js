@@ -237,8 +237,10 @@ function upgradeSeedIfNeeded() {
     if (o) {
       // Se la parola è stata modificata a mano dopo la versione da cui è partita la
       // revisione, si tiene il testo dell'utente.
-      const before = prev || [clean.de, clean.it, clean.en];
-      if (txt(o.de) !== txt(before[0]) || txt(o.it) !== txt(before[1]) || txt(o.en) !== txt(before[2])) {
+      // prev può contenere più versioni precedenti (es. [[de,it,en],[de,it,en]]).
+      const befores = prev ? (Array.isArray(prev[0]) ? prev : [prev]) : [[clean.de, clean.it, clean.en]];
+      const same = b => txt(o.de) === txt(b[0]) && txt(o.it) === txt(b[1]) && txt(o.en) === txt(b[2]);
+      if (!same([clean.de, clean.it, clean.en]) && !befores.some(same)) {
         out = { ...clean, de: o.de, it: o.it, en: o.en };
       }
       if (o.note && !out.note) out = { ...out, note: o.note };
