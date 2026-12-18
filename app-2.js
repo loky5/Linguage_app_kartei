@@ -42,10 +42,7 @@ function searchResultsHtml(query) {
     return `<a class="word-row search-result" href="#/edit/word/${w.id}">
       <span class="stage-dot" data-lvl="${stageBucket(w.progress.stage)}"></span>
       <div class="word-row-main">
-        ${hasLang(w, 'de')
-          ? `<div class="word-row-line"><span class="de">${esc(w.de)}</span></div>
-        ${hasLang(w, 'en') ? `<div class="word-row-line"><span class="en">${esc(w.en)}</span>${speakBtn(w, 'speak-sm')}</div>` : ''}`
-          : `<div class="word-row-line"><span class="de">${esc(w.en)}</span>${speakBtn(w, 'speak-sm')}</div>`}
+        ${wordLangLines(w)}
         <div class="it">${esc(w.it)}</div>
         ${ctx ? `<div class="search-ctx">${ctx}</div>` : ''}
       </div>
@@ -206,7 +203,10 @@ function renderLearnPresentation(word, accentColor) {
     ${renderSessionProgress()}
     <div class="quiz-kicker">Nuova parola</div>
     <div class="learn-card accent-${accentColor}">
-      ${hasLang(word, 'de')
+      ${englishFirst(word)
+        ? `<div class="learn-de">${esc(word.en)}${speakBtn(word)}</div>
+      ${hasLang(word, 'de') ? `<div class="learn-en-big">${esc(word.de)}</div>` : ''}`
+        : hasLang(word, 'de')
         ? `<div class="learn-de">${esc(word.de)}</div>
       ${hasLang(word, 'en') ? `<div class="learn-en-big">${esc(word.en)}${speakBtn(word)}</div>` : ''}`
         : `<div class="learn-de">${esc(word.en)}${speakBtn(word)}</div>`}
@@ -569,7 +569,8 @@ function attachHandlers(parts) {
     const en = document.getElementById('wen').value.trim();
     const noteInput = document.getElementById('wnote');
     const note = noteInput ? noteInput.value.trim() : '';
-    if ((!enOnly && !de) || !it || (enOnly && !en)) return;
+    const enFirst = !!wordForm.dataset.enFirst;
+    if ((!enOnly && !enFirst && !de) || !it || (enFirst && !en)) return;
     const wordId = wordForm.dataset.wordId;
     const posInput = document.getElementById('wpos');
     const wantedPos = posInput ? parseInt(posInput.value, 10) : NaN;
