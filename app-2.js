@@ -184,8 +184,9 @@ function renderSessionProgress() {
   </div>`;
 }
 
-function langBadge(lang) {
-  return `<span class="lang-badge lang-badge-${lang}">${langLabelShort(lang)}</span>`;
+function langBadge(lang, word) {
+  const opt = word && isOptionalLang(word, lang);
+  return `<span class="lang-badge lang-badge-${lang}">${langLabelShort(lang)}</span>${opt ? '<span class="opt-badge">facoltativo</span>' : ''}`;
 }
 
 function renderLearnPresentation(word, accentColor) {
@@ -259,7 +260,7 @@ function renderChoiceExercise(word, lang, accentColor) {
     : `<div class="prompt-word">${esc(word[ex.promptField])}${ex.promptField === 'en' ? speakBtn(word) : ''}</div>`;
   return `
     ${renderSessionProgress()}
-    <div class="quiz-kicker-row"><span class="quiz-kicker">${kicker}</span>${langBadge(lang)}</div>
+    <div class="quiz-kicker-row"><span class="quiz-kicker">${kicker}</span>${langBadge(lang, word)}</div>
     <div class="prompt-card accent-${accentColor}">
       ${promptHtml}
     </div>
@@ -285,7 +286,7 @@ function renderTypingExercise(word, lang, accentColor) {
     : `<div class="prompt-sub">${esc(word[ex.promptField])}${ex.promptField === 'en' ? speakBtn(word) : ''}</div>`;
   return `
     ${renderSessionProgress()}
-    <div class="quiz-kicker-row"><span class="quiz-kicker">${kicker}</span>${langBadge(lang)}</div>
+    <div class="quiz-kicker-row"><span class="quiz-kicker">${kicker}</span>${langBadge(lang, word)}</div>
     <div class="prompt-card accent-${accentColor}">
       ${promptHtml}
     </div>
@@ -300,19 +301,23 @@ function renderTypingExercise(word, lang, accentColor) {
 function afterAnswer(correct, word, lang) {
   if (!SESSION.pendingResults) SESSION.pendingResults = {};
   if (!SESSION.pendingResults[word.id]) SESSION.pendingResults[word.id] = [];
-  SESSION.pendingResults[word.id].push(correct);
+  SESSION.pendingResults[word.id].push({ lang, correct });
   if (correct) SESSION.correct++; else SESSION.wrong++;
   recordActivityToday();
 }
 
-// Quando una parola ha esaurito le sue lingue in coda, la scatola avanza solo
-// se TUTTE le risposte date per quella parola in questa sessione erano corrette.
+// Quando una parola ha esaurito le sue lingue in coda, la scatola avanza se
+// tutte le risposte nelle lingue OBBLIGATORIE del corso erano corrette
+// (la lingua facoltativa si esercita ma non blocca la parola).
 function finalizeWordIfDone(word) {
   const nextEntry = SESSION.queue[SESSION.pos + 1];
   const stillPending = nextEntry && nextEntry.wordId === word.id;
   if (stillPending) return;
   const results = SESSION.pendingResults[word.id] || [];
-  const combined = results.length > 0 && results.every(r => r);
+  const req = requiredLangsForWord(word);
+  const counted = results.filter(r => req.includes(r.lang));
+  const used = counted.length ? counted : results;
+  const combined = used.length > 0 && used.every(r => r.correct);
   recordAnswer(word, combined);
   delete SESSION.pendingResults[word.id];
   saveState();
@@ -389,6 +394,13 @@ function viewSettings() {
     <div class="card">
       <label class="field-label" for="goalInput">Risposte al giorno per tenere viva la serie</label>
       <input type="number" id="goalInput" min="1" max="500" value="${STATE.settings.dailyGoal || DEFAULT_DAILY_GOAL}">
+    </div>
+
+    <div class="section-title">Lingue nelle sessioni</div>
+    <div class="card">
+      <label class="toggle-row"><input type="checkbox" id="askOptionalToggle" ${STATE.settings.askOptional !== false ? 'checked' : ''}>
+        <span>Chiedi anche la lingua facoltativa</span></label>
+      <div class="page-sub" style="margin-top:8px">Corsi di tedesco: conta il tedesco, l'inglese è facoltativo. Corsi di inglese: conta l'inglese, il tedesco è facoltativo. Preposizioni: contano entrambe. La lingua facoltativa si esercita ma un errore non blocca la parola.</div>
     </div>
 
     <div class="section-title">Pronuncia inglese</div>
@@ -729,6 +741,12 @@ function attachHandlers(parts) {
     toast('Obiettivo aggiornato');
   });
 
+  const askOptionalToggle = document.getElementById('askOptionalToggle');
+  if (askOptionalToggle) askOptionalToggle.addEventListener('change', () => {
+    STATE.settings.askOptional = askOptionalToggle.checked;
+    saveState();
+    toast(askOptionalToggle.checked ? 'La lingua facoltativa verrà chiesta' : 'Solo la lingua che conta');
+  });
   const autoSpeakToggle = document.getElementById('autoSpeakToggle');
   if (autoSpeakToggle) autoSpeakToggle.addEventListener('change', () => {
     STATE.settings.autoSpeak = autoSpeakToggle.checked;
