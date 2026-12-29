@@ -209,9 +209,16 @@ const progressKey = w => (hasLang(w, 'de') ? wordKey(w.de) : 'en:' + wordKey(Str
 function upgradeSeedIfNeeded() {
   if (typeof SEED_DATA === 'undefined' || (STATE.meta.seedVersion || 1) >= SEED_VERSION) return;
 
+  const oldSeedVersion = STATE.meta.seedVersion || 1;
+  // Dalla versione 12 gli id di corsi, livelli e parole sono stabili: da lì in poi
+  // si possono riconoscere le cose che l'utente ha cancellato o riordinato nell'app.
+  const stableIds = oldSeedVersion >= 12;
+  const existedBefore = x => stableIds && (x.since || 0) <= oldSeedVersion;
+
   const oldCourses = STATE.courses, oldWords = STATE.words;
   const oldLevelInfo = new Map();
   oldCourses.forEach(c => c.levels.forEach(l => oldLevelInfo.set(l.id, { course: c, level: l })));
+  const oldCourseById = new Map(oldCourses.map(c => [c.id, c]));
   const isSeedWord = w => isSeedCourseId(w.courseId) && /^(w\d+|[se]\d+-l\d+-\d+)$/.test(w.id);
 
   const progressByKey = new Map();
@@ -221,14 +228,37 @@ function upgradeSeedIfNeeded() {
   });
 
   const seed = JSON.parse(JSON.stringify(SEED_DATA));
-  const seedIds = new Set(seed.words.map(w => w.id));
   const retiredIds = new Set(seed.retiredIds || []);          // parole cancellate nella revisione
   const retiredCourses = new Set(seed.retiredCourseIds || []); // corsi sostituiti da quelli nuovi
   const oldById = new Map(oldWords.map(w => [w.id, w]));
+  const oldIndex = new Map(oldWords.map((w, i) => [w.id, i]));
   const txt = v => (v == null ? '' : String(v));
 
-  const newWords = seed.words.map(w => {
-    const { prev, ...clean } = w;
+  // Corsi e livelli originali: si tolgono quelli cancellati nell'app e si tiene
+  // l'ordine scelto dall'utente; i livelli nuovi vanno in fondo al corso.
+  const seedCourses = seed.courses.filter(c => !(existedBefore(c) && !oldCourseById.has(c.id)));
+  seedCourses.forEach(c => {
+    const oc = oldCourseById.get(c.id);
+    if (oc && stableIds) c.order = oc.order;
+    c.levels = c.levels.filter(l => !(oc && existedBefore(l) && !oc.levels.some(x => x.id === l.id)));
+    if (oc && stableIds) {
+      let max = oc.levels.reduce((m, x) => Math.max(m, x.order || 0), 0);
+      c.levels.forEach(l => {
+        const ol = oc.levels.find(x => x.id === l.id);
+        l.order = ol ? ol.order : ++max;
+      });
+    }
+    c.levels.forEach(l => { delete l.since; });
+    delete c.since;
+  });
+  const liveLevels = new Set();
+  seedCourses.forEach(c => c.levels.forEach(l => liveLevels.add(l.id)));
+
+  const keptSeed = seed.words.filter(w => liveLevels.has(w.levelId) && !(existedBefore(w) && !oldById.has(w.id)));
+  const seedIds = new Set(seed.words.map(w => w.id));
+
+  const newWords = keptSeed.map(w => {
+    const { prev, prevNote, since, ...clean } = w;
     const o = oldById.get(w.id);
     // I progressi si cercano prima per id (la parola può aver cambiato testo nella
     // revisione), poi per parola tedesca / inglese.
@@ -243,13 +273,19 @@ function upgradeSeedIfNeeded() {
       if (!same([clean.de, clean.it, clean.en]) && !befores.some(same)) {
         out = { ...clean, de: o.de, it: o.it, en: o.en };
       }
-      if (o.note && !out.note) out = { ...out, note: o.note };
+      // nota: si tiene quella dell'utente, salvo che la revisione l'abbia cambiata
+      // partendo proprio da quella (prevNote)
+      if (o.note !== undefined && txt(o.note) !== txt(clean.note)) {
+        const notesBefore = prevNote === undefined ? [] : (Array.isArray(prevNote) ? prevNote : [prevNote]);
+        if (!stableIds && o.note && !clean.note) out = { ...out, note: o.note };
+        else if (stableIds && !notesBefore.some(n => txt(n) === txt(o.note))) out = { ...out, note: o.note };
+      }
     }
     return { ...out, progress: p ? { ...p } : freshProgress() };
   });
 
   const customCourses = oldCourses.filter(c => !isSeedCourseId(c.id) && !retiredCourses.has(c.id));
-  const newCourseBySource = new Map(seed.courses.map(c => [c.sourceName, c]));
+  const newCourseBySource = new Map(seedCourses.map(c => [c.sourceName, c]));
   const customWords = [];
 
   // livelli creati a mano dentro corsi originali: si agganciano al corso con lo stesso foglio
@@ -257,7 +293,7 @@ function upgradeSeedIfNeeded() {
     const nc = newCourseBySource.get(oc.sourceName);
     if (!nc) return;
     oc.levels.filter(l => !/^(l\d+|c\d+-.+-liv\d+|[se]\d+-l\d+)$/.test(l.id)).forEach(l => {
-      nc.levels.push({ ...l, order: nc.levels.reduce((m, x) => Math.max(m, x.order), 0) + 1 });
+      nc.levels.push(stableIds ? { ...l } : { ...l, order: nc.levels.reduce((m, x) => Math.max(m, x.order), 0) + 1 });
       oldWords.filter(w => w.levelId === l.id && !retiredIds.has(w.id)).forEach(w => customWords.push({ ...w, courseId: nc.id }));
     });
   });
@@ -267,25 +303,43 @@ function upgradeSeedIfNeeded() {
     const info = oldLevelInfo.get(w.levelId);
     if (!info || customWords.some(x => x.id === w.id)) return;
     const nc = newCourseBySource.get(info.course.sourceName);
-    const nl = nc && (nc.levels.find(l => l.name === info.level.name) || nc.levels.find(l => l.order === info.level.order) || nc.levels[nc.levels.length - 1]);
+    const nl = nc && (nc.levels.find(l => l.id === w.levelId) || nc.levels.find(l => l.name === info.level.name) || nc.levels.find(l => l.order === info.level.order) || nc.levels[nc.levels.length - 1]);
     if (nl) customWords.push({ ...w, courseId: nc.id, levelId: nl.id });
   });
 
   // corsi creati a mano (con i loro livelli e parole)
   const customCourseWords = oldWords.filter(w => customCourses.some(c => c.id === w.courseId));
-  const baseOrder = seed.courses.length;
-  customCourses.forEach((c, i) => { c.order = baseOrder + i + 1; });
+  if (!stableIds) {
+    const baseOrder = seedCourses.length;
+    customCourses.forEach((c, i) => { c.order = baseOrder + i + 1; });
+  }
 
-  STATE.courses = seed.courses.concat(customCourses);
-  STATE.words = newWords.concat(customWords, customCourseWords);
+  STATE.courses = seedCourses.concat(customCourses);
+  let words = newWords.concat(customWords, customCourseWords);
+  if (stableIds) {
+    // Ordine delle parole: quello dell'app per le parole già presenti (originali o
+    // aggiunte a mano); le parole originali nuove vanno subito dopo la parola che le
+    // precede nei dati originali.
+    const keyOf = new Map();
+    let last = -1;
+    newWords.forEach(w => {
+      const k = oldIndex.has(w.id) ? oldIndex.get(w.id) : last + 0.0001;
+      keyOf.set(w.id, k); last = k;
+    });
+    words.forEach(w => { if (!keyOf.has(w.id)) keyOf.set(w.id, oldIndex.has(w.id) ? oldIndex.get(w.id) : Infinity); });
+    words = words.map((w, i) => ({ w, i }))
+      .sort((x, y) => (keyOf.get(x.w.id) - keyOf.get(y.w.id)) || (x.i - y.i))
+      .map(x => x.w);
+  }
+  STATE.words = words;
   STATE.meta.seedVersion = SEED_VERSION;
 }
 
 function seedFromSource() {
   const seed = typeof SEED_DATA !== 'undefined' ? SEED_DATA : { courses: [], words: [] };
   STATE = {
-    courses: JSON.parse(JSON.stringify(seed.courses)),
-    words: JSON.parse(JSON.stringify(seed.words)).map(({ prev, ...w }) => ({
+    courses: JSON.parse(JSON.stringify(seed.courses)).map(({ since, ...c }) => ({ ...c, levels: c.levels.map(({ since: _s, ...l }) => l) })),
+    words: JSON.parse(JSON.stringify(seed.words)).map(({ prev, prevNote, since, ...w }) => ({
       ...w,
       progress: freshProgress(),
     })),
